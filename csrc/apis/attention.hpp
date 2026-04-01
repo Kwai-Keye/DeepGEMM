@@ -104,7 +104,8 @@ static torch::Tensor fp8_mqa_logits(const torch::Tensor& q,
     DG_HOST_ASSERT(cu_seq_len_k_start.scalar_type() == torch::kInt);
     DG_HOST_ASSERT(cu_seq_len_k_end.scalar_type() == torch::kInt);
 
-    constexpr int seq_len_alignment = 4;
+    const int block_q_runtime = 128 / num_heads;
+    const int seq_len_alignment = std::max(4, block_q_runtime);
     constexpr int block_kv = 256;
     const auto aligned_seq_len = align(seq_len, seq_len_alignment);
     

@@ -23,6 +23,7 @@ public:
         int num_kv_stages;
         int block_q;
         int block_kv;
+        int seq_len_alignment;
 
         int* cu_seq_len_k_start;
         int* cu_seq_len_k_end;
@@ -57,7 +58,8 @@ static void __instantiate_kernel() {{
         {},
         {}, {},
         {}, {},
-        {}, {}
+        {}, {},
+        {}
     >);
 }};
 )", arch, arch,
@@ -65,7 +67,8 @@ static void __instantiate_kernel() {{
     args.is_compressed_logits,
     args.block_q, args.block_kv,
     args.num_q_stages, args.num_kv_stages,
-    args.num_specialized_threads, args.num_math_threads);
+    args.num_specialized_threads, args.num_math_threads,
+    args.seq_len_alignment);
     }
 
     static void launch_impl(const KernelHandle& kernel, const LaunchConfigHandle& config, Args args) {
@@ -97,7 +100,6 @@ static void smxx_fp8_mqa_logits(const torch::Tensor& q,
     const int num_math_threads = (device_runtime->get_arch_major() == 10 ? 256 : 512);
     const int block_q = block_qh / num_heads;
     DG_HOST_ASSERT(block_qh % num_heads == 0);
-    DG_HOST_ASSERT(seq_len_alignment % block_q == 0);
 
     // Use compressed logits format when max_seqlen_k is specified
     const bool is_compressed_logits = (max_seqlen_k > 0);
@@ -143,6 +145,7 @@ static void smxx_fp8_mqa_logits(const torch::Tensor& q,
         .num_kv_stages = num_kv_stages,
         .block_q = block_q,
         .block_kv = block_kv,
+        .seq_len_alignment = seq_len_alignment,
         .cu_seq_len_k_start = cu_seq_len_k_start.data_ptr<int>(),
         .cu_seq_len_k_end = cu_seq_len_k_end.data_ptr<int>(),
         .logits = logits.data_ptr<float>(),
